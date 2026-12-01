@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-inference
+spec:
+  # Peak configuration. The off-peak target is one replica.
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: parcel-inference
+  template:
+    metadata:
+      labels:
+        app: parcel-inference
+    spec:
+      nodeSelector:
+        accelerator: tesla-t4
+      containers:
+        - name: inference
+          # Replace with the built serving image before deployment.
+          image: registry.example.com/logix/parcel-inference:0.1.0
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 4Gi
+              nvidia.com/gpu: 1
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1

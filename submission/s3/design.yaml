@@ -1,0 +1,56 @@
+# Bản nháp sizing. Cập nhật theo export S1 và lượt replay S2 được chọn.
+app:
+  name: LogiX-VN Parcel Vision
+  one_line: Phân loại ảnh kiện hàng cho nhân viên tại điểm nhập kho.
+load:
+  peak_rps: 100
+  peak_to_avg: 4
+  slo_p95_ms: 250
+  assumption_why: Một trạm thử nghiệm tạo 1 ảnh/giây. Giả định 100 trạm đồng thời lúc giao ca và tải bình quân 25 ảnh/giây.
+tiers:
+  - name: parcel-ingest
+    kind: Deployment
+    bound: cpu
+    load_share: 1.0
+    per_replica_rps: 80
+    target_util: 0.7
+    replicas_peak: 2
+    replicas_min: 1
+    latency_s: 0.025
+    in_flight: 2.5
+    cold_start_s: 5
+    scale_signal: concurrency
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: parcel-inference
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    per_replica_rps: 100
+    target_util: 0.7
+    replicas_peak: 2
+    replicas_min: 1
+    latency_s: 0.04
+    in_flight: 4.0
+    cold_start_s: 20
+    scale_signal: queue_depth
+    gpu: {type: Tesla T4, per_replica: 1, sharing: dedicated}
+evidence:
+  # Benchmark baseline thật. Checker chỉ đối chiếu sau khi có results/s1.json.
+  from_s1: {X_gpu_img_s: 1773.831022672675, T_cold_s: 0.17795426700013195}
+  # Replay CP4 hiện tại dùng cold start 20 s từ fixture.
+  from_s2: {queue_policy_p95_wait_s: 9, cpu_policy_p95_wait_s: 157}
+cost:
+  gpu_hour_usd: 0.50
+  gpu_hours_per_day_min: 24
+  gpu_hours_per_day_peak: 48
+  usd_per_1k_requests: 0.00277777778
+failure_modes:
+  - what: Ảnh quá lớn hoặc ảnh lỗi chiếm CPU giải mã.
+    detect: Theo dõi tỉ lệ ảnh lỗi và p95 tiền xử lý theo trạm.
+    respond: Giới hạn số byte và kích thước ảnh trước khi giải mã, trả lỗi 4xx cho ảnh không hợp lệ.
+  - what: Hai ca nhập kho chồng nhau làm hàng suy luận vượt ngân sách chờ.
+    detect: Cảnh báo khi tuổi yêu cầu già nhất vượt 120 ms.
+    respond: Tăng replica trước giao ca và áp backpressure khi hàng đợi đầy.
+  - what: Model mới lỗi warm-up hoặc GPU hết bộ nhớ.
+    detect: Startup probe không đạt và deployment không tiến triển.
+    respond: Dừng rollout, giữ replica Ready đang chạy và quay lại image trước.
