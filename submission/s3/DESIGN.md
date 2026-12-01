@@ -1,6 +1,6 @@
 # LogiX-VN Parcel Vision
 
-Bản nháp CP5 dùng số baseline GPU và replay S2 hiện có. Cập nhật phần bằng chứng và sizing sau khi chốt lượt tối ưu S1.
+Thiết kế CP5 dùng benchmark GPU `infer_fp16` và replay S2 chạy với cold start từ cùng lượt benchmark.
 
 ## 1. Ứng dụng và tải
 
@@ -8,7 +8,7 @@ Nhân viên quét ảnh kiện tại điểm nhập kho để nhận nhãn phân
 
 ## 2. Nút thắt và nguồn số liệu
 
-Tầng ingest có thể nghẽn CPU khi giải mã hoặc resize ảnh. Tầng suy luận dùng GPU, kết hợp chờ I/O và gom batch. Baseline T4 đạt 1.773,83 ảnh/s với batch 16 và cold start benchmark 0,178 s. Cấu hình phục vụ dự kiến còn có HTTP, xử lý ảnh, batch có thời hạn và tranh chấp tài nguyên. Vì vậy sizing tạm dùng 100 ảnh/s mỗi GPU và cần kiểm chứng bằng load test đầu cuối. CP4 cho thấy policy queue đạt p95 chờ 9 s so với 157 s của policy CPU trong mô phỏng I/O với cold start fixture 20 s. Kết quả đó hỗ trợ việc quan sát hàng đợi và dùng lịch giao ca để scale sớm. [Baseline S1](../../results/s1/bench_baseline.json) · [S2 export](../../results/s2.json)
+Tầng ingest có thể nghẽn CPU khi giải mã hoặc resize ảnh. Tầng suy luận dùng GPU, kết hợp chờ I/O và gom batch. Tag `infer_fp16` trên T4 đạt 2.327,23 ảnh/s với batch 32 và cold start benchmark 0,2589 s. Cấu hình phục vụ dự kiến còn có HTTP, xử lý ảnh, batch có thời hạn và tranh chấp tài nguyên. Vì vậy sizing tạm dùng 100 ảnh/s mỗi GPU và cần kiểm chứng bằng load test đầu cuối. CP4 cho thấy policy queue đạt p95 chờ 2 s so với 157 s của policy CPU trong mô phỏng I/O với cold start 0,2589 s. Ở lượt fixture 20 s (commit `d95e383`), p95 của queue là 9 s. Kết quả đó hỗ trợ việc quan sát hàng đợi và dùng lịch giao ca để scale sớm. [S1 export](../../results/s1.json) · [S2 export](../../results/s2.json)
 
 ## 3. Sizing
 

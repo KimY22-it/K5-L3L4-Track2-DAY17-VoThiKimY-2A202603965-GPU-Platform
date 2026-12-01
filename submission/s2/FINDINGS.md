@@ -37,17 +37,17 @@ Bốn rank nhận 1.525, 1.447, 1.481 và 1.547 kiện. Cả 6.000 kiện đư�
 
 ## CP4 · Autoscale theo CPU và hàng đợi
 
-Hai policy chạy trên cùng seed 1666, cùng trace 90 giây, với công suất 8 tác vụ/giây cho mỗi worker Ready. Cold start 20 giây lấy từ fixture vì repo chưa có `results/s1.json`. Cả hai phục vụ đủ 1.908 tác vụ sau khi hàng đợi được xử lý hết. [Fixture](../../fixtures/s1_example.json) · [CPU](../../results/s2/autoscale_cpu_sim.json) · [Queue](../../results/s2/autoscale_queue_sim.json) · [Bản export](../../results/s2.json)
+Hai policy chạy trên cùng seed 1666, cùng trace 90 giây, với công suất 8 tác vụ/giây cho mỗi worker Ready. Lượt chạy cuối dùng cold start 0,2589 s từ benchmark `infer_fp16` trên Tesla T4. Lượt fixture 20 s được lưu trong commit `d95e383`. Cả hai phục vụ đủ 1.908 tác vụ sau khi hàng đợi được xử lý hết. [Export S1](../../results/s1.json) · [CPU](../../results/s2/autoscale_cpu_sim.json) · [Queue](../../results/s2/autoscale_queue_sim.json) · [Bản export](../../results/s2.json)
 
 | Chỉ số | CPU | Queue |
 |---|---:|---:|
-| p95 chờ trong hàng đợi | 157 s | 9 s |
-| Tỷ lệ tác vụ chờ quá SLO 2 s | 93,34% | 56,24% |
-| Worker-giây | 240 | 1.015 |
-| Tổng giây chờ vượt SLO, cộng qua các tác vụ | 146.251 | 6.020 |
-| Chi phí mô phỏng | 29.490,2 | 2.219,0 |
-| Số lần đổi quy mô | 0 | 9 |
+| p95 chờ trong hàng đợi | 157 s | 2 s |
+| Tỷ lệ tác vụ chờ quá SLO 2 s | 93,34% | 0% |
+| Worker-giây | 240 | 410 |
+| Tổng giây chờ vượt SLO, cộng qua các tác vụ | 146.251 | 0 |
+| Chi phí mô phỏng | 29.490,2 | 410,0 |
+| Số lần đổi quy mô | 0 | 12 |
 
 Trong mô phỏng, một worker I/O bận hết công suất chỉ dùng khoảng 15% CPU, thấp hơn mục tiêu 60% của policy CPU. Vì vậy policy này giữ một worker dù hàng đợi tăng. Policy queue dùng tốc độ thay đổi của backlog để ước lượng tải và lượng việc còn lại khi worker mới sẵn sàng. Worker đang khởi động được tính vào số worker đã yêu cầu, còn công suất xử lý hiện tại chỉ tính từ worker Ready. Khi hàng đợi rỗng, policy chờ ít nhất 15 giây hoặc một chu kỳ cold start, tùy mức nào dài hơn, rồi giảm dần mỗi lần một worker.
 
-Queue dùng thêm 775 worker-giây và giảm p95 khoảng 94,3%. Theo công thức `worker_seconds + 0,2 × late_task_seconds`, chi phí giảm khoảng 92,5% vì tổng thời gian chờ vượt SLO giảm mạnh. p95 vẫn là 9 giây so với mục tiêu 2 giây. Công suất mới chỉ đến sau cold start, nên burst có thể tạo thời gian chờ trước khi việc tăng worker phát huy tác dụng.
+Queue dùng thêm 170 worker-giây và đưa p95 từ 157 xuống 2 s. Theo công thức `worker_seconds + 0,2 × late_task_seconds`, chi phí giảm khoảng 98,6%. Cả 1.908 tác vụ của policy queue được phục vụ trong ngưỡng chờ 2 s của replay này. Với cold start 20 s ở lượt fixture, p95 của queue là 9 s. Chênh lệch cho thấy kết quả mô phỏng nhạy với giả định cold start. Mô phỏng tiến theo bước 1 s nên con số 0,2589 s chỉ có tác dụng từ bước kế tiếp.

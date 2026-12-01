@@ -1,4 +1,4 @@
-# Bản nháp sizing. Cập nhật theo export S1 và lượt replay S2 được chọn.
+# Sizing dựa trên giả định tải và bằng chứng S1/S2.
 app:
   name: LogiX-VN Parcel Vision
   one_line: Phân loại ảnh kiện hàng cho nhân viên tại điểm nhập kho.
@@ -35,10 +35,9 @@ tiers:
     scale_signal: queue_depth
     gpu: {type: Tesla T4, per_replica: 1, sharing: dedicated}
 evidence:
-  # Benchmark baseline thật. Checker chỉ đối chiếu sau khi có results/s1.json.
-  from_s1: {X_gpu_img_s: 1773.831022672675, T_cold_s: 0.17795426700013195}
-  # Replay CP4 hiện tại dùng cold start 20 s từ fixture.
-  from_s2: {queue_policy_p95_wait_s: 9, cpu_policy_p95_wait_s: 157}
+  # Kết quả export từ infer_fp16 trên Tesla T4.
+  from_s1: {X_gpu_img_s: 2327.225182147249, T_cold_s: 0.2588899150000543}
+  from_s2: {queue_policy_p95_wait_s: 2, cpu_policy_p95_wait_s: 157}
 cost:
   gpu_hour_usd: 0.50
   gpu_hours_per_day_min: 24
