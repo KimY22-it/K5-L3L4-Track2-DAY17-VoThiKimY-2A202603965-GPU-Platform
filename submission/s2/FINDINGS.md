@@ -28,3 +28,26 @@ Lấy thời gian chạy bằng **một process** làm mốc, tính `S(n) = T₁
 | 8 | 0,650 | 3,70× | 46% |
 
 Từ mô hình `Tₙ/T₁ = s + (1−s)/n`, đặt `x = 1−1/n` và `y = Tₙ/T₁−1/n`. Bình phương tối thiểu qua gốc với `n = 2, 4, 8` cho `s = Σ(xy)/Σ(x²) = 0,2078`. Mô hình quy khoảng **20,8%** thời gian chuẩn hóa cho phần tuần tự hiệu dụng. Giá trị này gộp ảnh hưởng của các chi phí trong phép đo, gồm khởi động, truyền tác vụ và thu kết quả. Hiệu suất giảm từ 83% ở 2 process xuống 46% ở 8 process. Fit dựa trên một lượt đo ở mỗi mức nên độ ổn định của `s` chưa được đánh giá.
+
+## CP4 · Chia kiện theo ID
+
+Mỗi worker nhận cùng danh sách kiện và dùng BLAKE2b trên toàn bộ ID để tính rank. Digest giống nhau giữa các process, còn ID đầy đủ phân tán kiện của mỗi kho lên nhiều worker. Cách cũ dùng `hash()` trên chuỗi có thể đổi kết quả giữa các process spawn, và khóa chỉ gồm mã kho có thể dồn phần lớn kiện vào một rank.
+
+Bốn rank nhận 1.525, 1.447, 1.481 và 1.547 kiện. Cả 6.000 kiện được xử lý đúng một lần, với 0 kiện trùng và 0 kiện mất. Tỷ lệ lệch tải là `1547 / (6000/4) = 1,0313×`, dưới ngưỡng 1,25×. [Kết quả shard](../../results/s2/shard.json)
+
+## CP4 · Autoscale theo CPU và hàng đợi
+
+Hai policy chạy trên cùng seed 1666, cùng trace 90 giây, với công suất 8 tác vụ/giây cho mỗi worker Ready. Cold start 20 giây lấy từ fixture vì repo chưa có `results/s1.json`. Cả hai phục vụ đủ 1.908 tác vụ sau khi hàng đợi được xử lý hết. [Fixture](../../fixtures/s1_example.json) · [CPU](../../results/s2/autoscale_cpu_sim.json) · [Queue](../../results/s2/autoscale_queue_sim.json) · [Bản export](../../results/s2.json)
+
+| Chỉ số | CPU | Queue |
+|---|---:|---:|
+| p95 chờ trong hàng đợi | 157 s | 9 s |
+| Tỷ lệ tác vụ chờ quá SLO 2 s | 93,34% | 56,24% |
+| Worker-giây | 240 | 1.015 |
+| Tổng giây chờ vượt SLO, cộng qua các tác vụ | 146.251 | 6.020 |
+| Chi phí mô phỏng | 29.490,2 | 2.219,0 |
+| Số lần đổi quy mô | 0 | 9 |
+
+Trong mô phỏng, một worker I/O bận hết công suất chỉ dùng khoảng 15% CPU, thấp hơn mục tiêu 60% của policy CPU. Vì vậy policy này giữ một worker dù hàng đợi tăng. Policy queue dùng tốc độ thay đổi của backlog để ước lượng tải và lượng việc còn lại khi worker mới sẵn sàng. Worker đang khởi động được tính vào số worker đã yêu cầu, còn công suất xử lý hiện tại chỉ tính từ worker Ready. Khi hàng đợi rỗng, policy chờ ít nhất 15 giây hoặc một chu kỳ cold start, tùy mức nào dài hơn, rồi giảm dần mỗi lần một worker.
+
+Queue dùng thêm 775 worker-giây và giảm p95 khoảng 94,3%. Theo công thức `worker_seconds + 0,2 × late_task_seconds`, chi phí giảm khoảng 92,5% vì tổng thời gian chờ vượt SLO giảm mạnh. p95 vẫn là 9 giây so với mục tiêu 2 giây. Công suất mới chỉ đến sau cold start, nên burst có thể tạo thời gian chờ trước khi việc tăng worker phát huy tác dụng.
